@@ -1,21 +1,35 @@
 import express from "express";
 import { createHandler } from "graphql-http/lib/use/express";
-import { buildSchema } from "graphql";
+import { GraphQLList, GraphQLObjectType, GraphQLSchema, GraphQLString } from "graphql";
 import { ruruHTML } from "ruru/server";
- 
-// Construct a schema using GraphQL schema language
-const schema = buildSchema(`
-  type Query {
-    hello: String
-  }
-`);
- 
-// The root provides a resolver function for each API endpoint
-const root = {
-  hello() {
-    return "Hello world!";
-  },
-};
+import { FileSystemService } from "./modules/fileSystem/fileSystem.service.js";
+
+// Base Objects
+const CurrentDirectory = new GraphQLObjectType({
+  name: 'CurrentDirectory',
+  fields: () => ({
+    currentFolder: { type: GraphQLString },
+    folders: { type: new GraphQLList(GraphQLString) },
+    files: { type: new GraphQLList(GraphQLString) }
+  })
+})
+
+const fsSchema = new GraphQLSchema({
+  query: new GraphQLObjectType({
+    name: 'Query',
+    fields: {
+      getDirectory: {
+        type: CurrentDirectory,
+        args: {
+          folder: {
+            type: GraphQLString
+          }
+        },
+        resolve: (_, {folder}) => FileSystemService.getAllFilesAndFolders(folder)
+      }
+    }
+  })
+})
  
 const app = express();
  
@@ -23,8 +37,7 @@ const app = express();
 app.all(
   "/graphql",
   createHandler({
-    schema,
-    rootValue: root,
+    schema: fsSchema,
   })
 );
  
